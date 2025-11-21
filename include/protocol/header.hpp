@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <array>
 #include <cstring>
+#include <bitset>
 
 struct Header
 {
@@ -26,9 +27,10 @@ struct Header
 };
 
 // 将位字段结构体序列化为网络字节流
-std::array<uint8_t, 12> serialize_to_network(const Header& header) {
+std::array<uint8_t, 12> serialize_to_network(const Header &header)
+{
     std::array<uint8_t, 12> buffer;
-    
+
     // 第一个 uint32_t 包含所有标志位
     // 需要按网络字节序（大端）组织
     uint16_t flags = 0;
@@ -40,26 +42,26 @@ std::array<uint8_t, 12> serialize_to_network(const Header& header) {
     flags |= (header.ra & 1) << 7;
     flags |= (header.z & 0x7) << 4;
     flags |= (header.rcode & 0xF);
-    
+
     // 按网络字节序写入
     uint16_t id_net = htons(header.id);
     std::memcpy(buffer.data() + 0, &id_net, 2);
-    
+
     uint16_t flags_net = htons(flags);
     std::memcpy(buffer.data() + 2, &flags_net, 2);
-    
+
     uint16_t qdcount_net = htons(header.qdcount);
     std::memcpy(buffer.data() + 4, &qdcount_net, 2);
-    
+
     uint16_t ancount_net = htons(header.ancount);
     std::memcpy(buffer.data() + 6, &ancount_net, 2);
-    
+
     uint16_t nscount_net = htons(header.nscount);
     std::memcpy(buffer.data() + 8, &nscount_net, 2);
-    
+
     uint16_t arcount_net = htons(header.arcount);
     std::memcpy(buffer.data() + 10, &arcount_net, 2);
-    
+
     return buffer;
 }
 
