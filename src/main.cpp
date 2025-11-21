@@ -4,6 +4,8 @@
 #include <netinet/in.h>
 #include <unistd.h>
 
+#include "protocol/header.hpp"
+
 int main()
 {
     // Flush after every std::cout / std::cerr
@@ -65,11 +67,17 @@ int main()
         buffer[bytesRead] = '\0';
         std::cout << "Received " << bytesRead << " bytes: " << buffer << std::endl;
 
-        // Create an empty response
-        char response[1] = {'\0'};
+        // create DNS header
+        Header dnsHeader;
+
+        std::cout << "Sending response with ID: " << dnsHeader.id << std::endl;
+
+        auto networkBytes = serialize_to_network(dnsHeader);
+
+        std::cout << "Header size of: " << sizeof(networkBytes) << " bytes" << std::endl;
 
         // Send response
-        if (sendto(udpSocket, response, sizeof(response), 0, reinterpret_cast<struct sockaddr *>(&clientAddress), sizeof(clientAddress)) == -1)
+        if (sendto(udpSocket, &networkBytes, sizeof(networkBytes), 0, reinterpret_cast<struct sockaddr *>(&clientAddress), sizeof(clientAddress)) == -1)
         {
             perror("Failed to send response");
         }
