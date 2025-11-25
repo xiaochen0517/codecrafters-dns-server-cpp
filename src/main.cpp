@@ -6,7 +6,7 @@
 #include <array>
 #include <vector>
 
-#include "protocol/dns_server.hpp"
+#include "internal/protocol/dns_server.hpp"
 
 int main()
 {
