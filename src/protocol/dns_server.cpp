@@ -24,6 +24,10 @@ DNSServer::~DNSServer()
 
 void DNSServer::resolve()
 {
+    // 清空 buffer
+    memset(buffer, 0, sizeof(buffer));
+    
+    // Receive data
     int bytesRead = recvfrom(udpSocket, buffer, sizeof(buffer), 0,
                              reinterpret_cast<struct sockaddr *>(&clientAddress), &clientAddrLen);
     if (bytesRead == -1)

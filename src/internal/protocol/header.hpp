@@ -49,7 +49,7 @@ public:
 
         // 按网络字节序写入
         uint16_t id_net = htons(header.id);
-        std::memcpy(buffer.data() + 0, &id_net, 2);
+        std::memcpy(buffer.data(), &id_net, 2);
 
         uint16_t flags_net = htons(flags);
         std::memcpy(buffer.data() + 2, &flags_net, 2);

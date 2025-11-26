@@ -7,10 +7,7 @@ Request DNSParser::parseRequest(char *data, size_t length)
 {
 
   printf("<<<<<<<< DNS Request Start <<<<<<<<\n");
-
-  int bytesRead = 0;
-  data[bytesRead] = '\0';
-  printf("Received %d bytes\n", bytesRead);
+  printf("Received %ld bytes\n", length);
 
   // read header uint8_t array from buffer
   std::array<uint8_t, 12> headerBytes;
