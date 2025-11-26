@@ -34,7 +34,14 @@ void DNSServer::resolve()
 
     Request request = DNSParser::parseRequest(buffer, bytesRead);
 
-    Response response(request);
+    Answer answer;
+    answer.labels = request.getQuestions()[0].labels;
+    answer.recordType = RecordType::A;
+    answer.classType = ClassType::IN;
+    answer.ttl = 300;
+    answer.rdata = std::string("\x08\x08\x08\x08", 4); // 8.8.8.8
+
+    Response response(request, answer);
 
     std::vector<uint8_t> responseData = response.serialize();
 
