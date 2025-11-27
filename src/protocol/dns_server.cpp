@@ -1,12 +1,10 @@
 #include <cstring>
-#include <iostream>
 #include <stdio.h>
 #include <string>
 #include <vector>
 
 #include "internal/protocol/class_type.hpp"
 #include "internal/protocol/dns_server.hpp"
-#include "internal/protocol/header.hpp"
 #include "internal/protocol/parser.hpp"
 #include "internal/protocol/record_type.hpp"
 #include "internal/protocol/request.hpp"
@@ -31,7 +29,7 @@ void DNSServer::resolve()
                              &clientAddrLen);
     if (bytesRead == -1)
     {
-        perror("Error receiving data");
+        perror("None receive data!");
         return;
     }
 
