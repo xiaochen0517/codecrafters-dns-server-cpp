@@ -9,17 +9,26 @@
 
 class Request
 {
-public:
-    Request() {}
-    ~Request() {}
+  public:
+    Request()
+    {
+    }
+    ~Request()
+    {
+    }
 
     static Request create(const Header &header, const std::vector<Question> &questions);
 
+    Header getHeader()
+    {
+        return header;
+    }
+    std::vector<Question> getQuestions()
+    {
+        return questions;
+    }
 
-    Header getHeader() { return header; }
-    std::vector<Question> getQuestions() { return questions; }
-
-private:
+  private:
     Header header;
     std::vector<Question> questions;
 };

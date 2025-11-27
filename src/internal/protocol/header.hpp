@@ -1,10 +1,10 @@
 #ifndef DNS_HEADER_HPP
 #define DNS_HEADER_HPP
 
-#include <cstdint>
 #include <array>
-#include <cstring>
 #include <bitset>
+#include <cstdint>
+#include <cstring>
 #include <netinet/in.h>
 
 struct Header
@@ -29,7 +29,7 @@ struct Header
 
 class HeaderHelper
 {
-public:
+  public:
     // 将位字段结构体序列化为网络字节流
     static std::array<uint8_t, 12> serializeToNetwork(const Header &header)
     {

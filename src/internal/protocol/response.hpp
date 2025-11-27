@@ -4,20 +4,24 @@
 #include <cstdint>
 #include <vector>
 
-#include "internal/protocol/request.hpp"
 #include "internal/protocol/answer.hpp"
+#include "internal/protocol/request.hpp"
 
 class Response
 {
-public:
-  Response(Request &req, Answer &ans) : request(req), answer(ans) {}
-  ~Response() {}
+  public:
+    Response(Request &req, Answer &ans) : request(req), answer(ans)
+    {
+    }
+    ~Response()
+    {
+    }
 
-  std::vector<uint8_t> serialize();
+    std::vector<uint8_t> serialize();
 
-private:
-  Request request;
-  Answer answer;
+  private:
+    Request request;
+    Answer answer;
 };
 
 #endif // DNS_RESPONSE_HPP

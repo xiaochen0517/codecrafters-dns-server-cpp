@@ -5,8 +5,8 @@
 #include <string>
 #include <vector>
 
-#include "internal/protocol/record_type.hpp"
 #include "internal/protocol/class_type.hpp"
+#include "internal/protocol/record_type.hpp"
 
 struct Answer
 {
@@ -19,7 +19,7 @@ struct Answer
 
 class AnswerHelper
 {
-public:
+  public:
     static std::vector<uint8_t> serializeToNetwork(const Answer &answer);
 };
 

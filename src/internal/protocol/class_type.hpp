@@ -14,7 +14,7 @@ enum class ClassType : uint16_t
 
 class ClassTypeHelper
 {
-public:
+  public:
     static ClassType fromNetworkOrder(uint16_t netOrderValue)
     {
         return static_cast<ClassType>(ntohs(netOrderValue));
