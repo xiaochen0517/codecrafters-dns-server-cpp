@@ -5,8 +5,11 @@ std::vector<uint8_t> Response::serialize()
     std::vector<uint8_t> responseData;
     // 将请求信息中的ID修改为1234（示例)
     Header header = request.getHeader();
-    header.qr = 1; // 设置为响应
-    header.ancount = 1;
+    // Question 部分
+    std::vector<Question> questions = request.getQuestions();
+    header.qr = 1;
+    // 设置响应数量
+    header.ancount = questions.size();
     if (header.opcode != 0)
     {
         header.rcode = 4; // Not Implemented
@@ -15,8 +18,7 @@ std::vector<uint8_t> Response::serialize()
     // 构建响应头
     std::array<uint8_t, 12> headerArray = HeaderHelper::serializeToNetwork(header);
     responseData.insert(responseData.end(), headerArray.begin(), headerArray.end());
-    // Question 部分
-    std::vector<Question> questions = request.getQuestions();
+    // 打印一下返回的信息
     for (const auto &question : questions)
     {
         printf("Question Labels: ");
@@ -28,12 +30,14 @@ std::vector<uint8_t> Response::serialize()
         printf("Question Type: %u\n", static_cast<uint16_t>(question.qtype));
         printf("Question Class: %u\n", static_cast<uint16_t>(question.qclass));
     }
+    // Question 部分，直接使用请求中的信息进行格式化即可
+
     for (const auto &question : questions)
     {
         std::vector<uint8_t> questionData = QuestionHelper::serializeToNetwork(question);
         responseData.insert(responseData.end(), questionData.begin(), questionData.end());
     }
-    // Answer 部分
+    // Answer 部分，需要根据 Questions 的数量来格式化数据
     printf("Answer Labels: ");
     for (const auto &label : answer.labels)
     {
@@ -49,8 +53,11 @@ std::vector<uint8_t> Response::serialize()
         printf("%u.", static_cast<uint8_t>(c));
     }
     printf("\n");
-    std::vector<uint8_t> answerData = AnswerHelper::serializeToNetwork(answer);
-    responseData.insert(responseData.end(), answerData.begin(), answerData.end());
+    for (const auto &question : questions)
+    {
+        std::vector<uint8_t> answerData = AnswerHelper::serializeToNetwork(answer);
+        responseData.insert(responseData.end(), answerData.begin(), answerData.end());
+    }
     printf(">>>>>>>> DNS Response End  >>>>>>>>\n");
     return responseData;
 }
