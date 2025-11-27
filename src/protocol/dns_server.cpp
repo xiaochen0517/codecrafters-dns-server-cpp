@@ -42,7 +42,8 @@ void DNSServer::resolve()
     answer.ttl = 300;
     answer.rdata = std::string("\x08\x08\x08\x08", 4); // 8.8.8.8
 
-    Response response(request, answer);
+    std::vector<Answer> answers = {answer};
+    Response response(request, answers);
 
     std::vector<uint8_t> responseData = response.serialize();
 

@@ -10,7 +10,7 @@
 class Response
 {
   public:
-    Response(Request &req, Answer &ans) : request(req), answer(ans)
+    Response(Request &req, std::vector<Answer> &ans) : request(req), answers(ans)
     {
     }
     ~Response()
@@ -21,7 +21,7 @@ class Response
 
   private:
     Request request;
-    Answer answer;
+    std::vector<Answer> answers;
 };
 
 #endif // DNS_RESPONSE_HPP
