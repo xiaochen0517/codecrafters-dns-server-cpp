@@ -8,7 +8,7 @@
 class LabelParser
 {
   public:
-    static std::vector<std::string> parse(char *data, int &startPos);
+    static std::vector<std::string> parse(char *data, int &pos);
 };
 
 #endif // DNS_LABEL_HPP

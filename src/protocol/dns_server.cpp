@@ -1,17 +1,20 @@
 #include <arpa/inet.h>
+#include <array>
+#include <cstddef>
 #include <cstring>
 #include <iostream>
+#include <optional>
 #include <stdio.h>
 #include <string>
 #include <vector>
 
 #include "internal/commands/command_parser.hpp"
+#include "internal/protocol/answer.hpp"
 #include "internal/protocol/class_type.hpp"
 #include "internal/protocol/dns_server.hpp"
-#include "internal/protocol/parser.hpp"
+#include "internal/protocol/header.hpp"
+#include "internal/protocol/question.hpp"
 #include "internal/protocol/record_type.hpp"
-#include "internal/protocol/request.hpp"
-#include "internal/protocol/response.hpp"
 
 DNSServer::DNSServer(int udpSocket) : udpSocket(udpSocket), clientAddrLen(sizeof(clientAddress))
 {
@@ -22,8 +25,8 @@ DNSServer::~DNSServer()
     close(udpSocket);
 }
 
-bool sendAndReceiveUDP(const char *destIP, int destPort, const char *sendData, const int sendDataSize, char *recvBuffer,
-                       int bufferSize, int timeoutSec = 5)
+bool requestProxyData(const char *destIP, int destPort, const char *sendData, const int sendDataSize, char *recvBuffer,
+                      int bufferSize, int timeoutSec = 5)
 {
     // 创建 UDP 套接字
     int sockfd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -79,21 +82,49 @@ bool sendAndReceiveUDP(const char *destIP, int destPort, const char *sendData, c
     return true;
 }
 
-void DNSServer::proxyResolver(std::string &resolver, int readSize)
+struct ProxyHost
 {
+    std::string ip;
+    int port;
+};
+
+ProxyHost parseProxyHost(std::string &resolver)
+{
+    size_t endIndex = resolver.find(":");
+    std::string ip = resolver.substr(0, endIndex);
+    int port = std::stoi(resolver.substr(endIndex + 1, resolver.size()));
+    return ProxyHost(ip, port);
+}
+
+std::vector<uint8_t> buildQueryData(const DNSHeader &header, const DNSQuestion &question)
+{
+    std::vector<uint8_t> data;
+    std::array<uint8_t, 12> headerData = header.serialize();
+    data.insert(data.end(), headerData.begin(), headerData.end());
+    std::vector<uint8_t> questionData = question.serialize();
+    data.insert(data.end(), questionData.begin(), questionData.end());
+    return data;
+}
+
+std::optional<DNSAnswer> getProxyAnswer(const ProxyHost &host, const DNSHeader &header, const DNSQuestion &question)
+{
+    // 1. 创建缓冲区
     int recvBufferSize = 512;
     char recvBuffer[recvBufferSize];
-    size_t endIndex = resolver.find(":");
-    std::string ipStr = resolver.substr(0, endIndex);
-    int port = std::stoi(resolver.substr(endIndex + 1, resolver.size()));
-    sendAndReceiveUDP(ipStr.c_str(), port, buffer, readSize, recvBuffer, recvBufferSize);
-    Response response = Response::parse(recvBuffer, recvBufferSize);
-    // Send response
-    if (sendto(udpSocket, recvBuffer, recvBufferSize, 0, reinterpret_cast<struct sockaddr *>(&clientAddress),
-               sizeof(clientAddress)) == -1)
+    // 2. 请求代理服务器
+    std::vector<uint8_t> queryData = buildQueryData(header, question);
+    requestProxyData(host.ip.c_str(), host.port, reinterpret_cast<char *>(queryData.data()), queryData.size(),
+                     recvBuffer, recvBufferSize);
+    // 3. 解析请求数据
+    int position = 12;
+    DNSHeader proxyHeader = DNSHeader::deserialize(recvBuffer);
+    DNSQuestion proxyQuestion = DNSQuestion::deserialize(recvBuffer, position);
+    if (proxyHeader.getAnswerCount() != 1)
     {
-        perror("Failed to send response");
+        return std::nullopt;
     }
+    DNSAnswer proxyAnswer = DNSAnswer::deserialize(recvBuffer, position);
+    return proxyAnswer;
 }
 
 void DNSServer::resolve(CommandInfo &commandInfo)
@@ -110,25 +141,68 @@ void DNSServer::resolve(CommandInfo &commandInfo)
         return;
     }
 
-    if (!commandInfo.resolver.empty())
+    int position = 12;
+
+    // 1. 解析请求头
+    DNSHeader header = DNSHeader::deserialize(buffer);
+
+    // 2. 检查请求头
+    uint16_t questionCount = header.getQuestionCount();
+
+    // 3. 解析请求问题
+    std::vector<DNSQuestion> questions;
+    for (int index = 0; index < questionCount; index++)
     {
-        proxyResolver(commandInfo.resolver, bytesRead);
-        return;
+        DNSQuestion question = DNSQuestion::deserialize(buffer, position);
+        questions.push_back(question);
     }
 
-    Request request = DNSParser::parseRequest(buffer, bytesRead);
+    // 4. 检查当前服务器是否开启了代理功能
+    std::vector<DNSAnswer> answers;
+    if (!commandInfo.resolver.empty())
+    {
+        ProxyHost host = parseProxyHost(commandInfo.resolver);
+        for (const auto question : questions)
+        {
+            std::optional<DNSAnswer> proxyAnswer = getProxyAnswer(host, header, question);
+            if (proxyAnswer.has_value())
+            {
+                answers.push_back(proxyAnswer.value());
+            }
+        }
+    }
+    // 如果没有开启代理功能，则每个请求都使用默认返回
+    else
+    {
+        for (const auto question : questions)
+        {
+            DNSAnswer defaultAnswer = DNSAnswer::createDefaultAnswer(question);
+            answers.push_back(defaultAnswer);
+        }
+    }
 
-    Answer answer;
-    answer.labels = request.getQuestions()[0].labels;
-    answer.recordType = RecordType::A;
-    answer.classType = ClassType::IN;
-    answer.ttl = 300;
-    answer.rdata = std::string("\x08\x08\x08\x08", 4); // 8.8.8.8
-
-    std::vector<Answer> answers = {answer};
-    Response response(request, answers);
-
-    std::vector<uint8_t> responseData = response.serialize();
+    // 5. 构造返回数据
+    std::vector<uint8_t> responseData;
+    // 头信息
+    header.setQueryFlag(false);
+    std::array<uint8_t, 12> headerData = header.serialize();
+    responseData.insert(responseData.end(), headerData.begin(), headerData.end());
+    // 问题信息
+    std::vector<uint8_t> questionsData;
+    for (const auto question : questions)
+    {
+        std::vector<uint8_t> questionData = question.serialize();
+        questionsData.insert(questionsData.end(), questionData.begin(), questionData.end());
+    }
+    responseData.insert(responseData.end(), questionsData.begin(), questionsData.end());
+    // 答案信息
+    std::vector<uint8_t> answersData;
+    for (const auto answer : answers)
+    {
+        std::vector<uint8_t> answerData = answer.serialize();
+        answersData.insert(answersData.end(), answerData.begin(), answerData.end());
+    }
+    responseData.insert(responseData.end(), answersData.begin(), answersData.end());
 
     // Send response
     if (sendto(udpSocket, responseData.data(), responseData.size(), 0,

@@ -1,13 +1,15 @@
 #ifndef DNS_PARSER_HPP
 #define DNS_PARSER_HPP
 
-#include <string>
+#include "internal/protocol/class_type.hpp"
+#include "internal/protocol/record_type.hpp"
 
-#include "internal/protocol/request.hpp"
-
-namespace DNSParser
+class DNSParser
 {
-Request parseRequest(char *data, size_t length);
-}
+  public:
+    static RecordType parseRecordType(const char *data, int &pos);
+
+    static ClassType parseClassType(const char *data, int &pos);
+};
 
 #endif // DNS_PARSER_HPP
