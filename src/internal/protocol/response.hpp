@@ -17,6 +17,10 @@ class Response
     {
     }
 
+    static Response create(Request &req, std::vector<Answer> &ans);
+
+    static Response parse(char *buffer, int size);
+
     std::vector<uint8_t> serialize();
 
   private:

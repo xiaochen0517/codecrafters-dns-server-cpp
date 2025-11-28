@@ -1,8 +1,69 @@
-#include "internal/protocol/response.hpp"
-#include "internal/protocol/header.hpp"
-#include "internal/protocol/question.hpp"
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <netinet/in.h>
 #include <vector>
+
+#include "internal/protocol/answer.hpp"
+#include "internal/protocol/header.hpp"
+#include "internal/protocol/label.hpp"
+#include "internal/protocol/parser.hpp"
+#include "internal/protocol/question.hpp"
+#include "internal/protocol/request.hpp"
+#include "internal/protocol/response.hpp"
+
+Response Response::create(Request &req, std::vector<Answer> &ans)
+{
+    return Response(req, ans);
+}
+
+Response Response::parse(char *buffer, int size)
+{
+    Request request = DNSParser::parseRequest(buffer, size);
+    std::vector<Answer> answers;
+    int startPos = request.getEndIndex();
+    for (int index = 0; index < request.getHeader().ancount; index++)
+    {
+        std::vector<std::string> labels = LabelParser::parse(buffer, startPos);
+        std::cout << "-------- Label Info --------" << std::endl;
+        for (const auto &label : labels)
+        {
+            std::cout << "Label: " << label << std::endl;
+        }
+        std::cout << "-------- Label Info --------" << std::endl;
+        // parse answer type and class
+        uint16_t atype_net =
+            (static_cast<uint16_t>(buffer[startPos])) | static_cast<uint16_t>(buffer[startPos + 1] << 8);
+        RecordType atype = RecordTypeHelper::fromNetworkOrder(atype_net);
+        startPos += 2;
+        uint16_t aclass_net =
+            (static_cast<uint16_t>(buffer[startPos])) | static_cast<uint16_t>(buffer[startPos + 1] << 8);
+        ClassType aclass = ClassTypeHelper::fromNetworkOrder(aclass_net);
+        startPos += 2;
+        std::cout << "Answer Type: " << static_cast<uint16_t>(atype) << std::endl;
+        std::cout << "Answer Class: " << static_cast<uint16_t>(aclass) << std::endl;
+        // ttl
+        uint32_t ttl_net;
+        std::memcpy(&ttl_net, &buffer[startPos], sizeof(uint32_t));
+        uint32_t ttl = ntohl(ttl_net);
+        startPos += 4;
+        std::cout << "Answer TTL: " << ttl << std::endl;
+        // rdata
+        uint8_t rdataLen = static_cast<uint8_t>(buffer[startPos]);
+        std::string rdata(reinterpret_cast<char *>(&buffer[startPos + 1]), rdataLen);
+        std::cout << "Answer RDATA: " << rdata << std::endl;
+        // Init Answer
+        Answer answer;
+        answer.labels = labels;
+        answer.recordType = atype;
+        answer.classType = aclass;
+        answer.ttl = ttl;
+        answer.rdata = rdata;
+        answers.push_back(answer);
+    }
+    return Response(request, answers);
+}
 
 void initHeader(Header &header, size_t questionSize)
 {

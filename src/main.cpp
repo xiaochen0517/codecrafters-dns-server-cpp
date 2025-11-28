@@ -1,14 +1,13 @@
-#include <array>
 #include <cstring>
 #include <iostream>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include <vector>
 
+#include "internal/commands/command_parser.hpp"
 #include "internal/protocol/dns_server.hpp"
 
-int main()
+int main(int argc, char *argv[])
 {
     // Flush after every std::cout / std::cerr
     std::cout << std::unitbuf;
@@ -16,6 +15,8 @@ int main()
 
     // Disable output buffering
     setbuf(stdout, NULL);
+
+    CommandInfo commandInfo = CommandParser::parse(argc, argv);
 
     // You can use print statements as follows for debugging, they'll be visible when running tests.
     std::cout << "Logs from your program will appear here!" << std::endl;
@@ -52,7 +53,7 @@ int main()
 
     while (true)
     {
-        dnsServer.resolve();
+        dnsServer.resolve(commandInfo);
     }
 
     return 0;

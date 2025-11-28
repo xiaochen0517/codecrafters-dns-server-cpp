@@ -5,13 +5,16 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "internal/commands/command_parser.hpp"
+
 class DNSServer
 {
   public:
     DNSServer(int udpSocket);
     ~DNSServer();
 
-    void resolve();
+    void proxyResolver(std::string &resolver, int readSize);
+    void resolve(CommandInfo &commandInfo);
 
   private:
     int udpSocket;
