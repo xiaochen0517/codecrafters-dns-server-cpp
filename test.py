@@ -20,7 +20,7 @@ def build_compressed_dns_query():
     # Question 1: www.example. com (无压缩，完整编码)
     # 偏移量: header=12字节, \x03www 从 offset=12 开始
     #         \x07example 从 offset=16 开始
-    q1_name = b'\x03www\x07example\x03com\x00'
+    q1_name = b'\x03www\x06google\x03com\x00'
     q1_type = struct.pack('>H', 1)   # A 记录
     q1_class = struct. pack('>H', 1)  # IN
     

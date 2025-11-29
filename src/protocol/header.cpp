@@ -12,7 +12,7 @@ DNSHeader DNSHeader::createProxyHeader()
     header.opcode = 0; // 4 bits operation code
     header.aa = 0;     // 1 bit authoritative answer
     header.tc = 0;     // 1 bit truncation
-    header.rd = 0;     // 1 bit recursion desired
+    header.rd = 1;     // 1 bit recursion desired
     header.ra = 0;     // 1 bit recursion available
     header.z = 0;      // 3 bits reserved
     header.rcode = 0;  // 4 bits response code

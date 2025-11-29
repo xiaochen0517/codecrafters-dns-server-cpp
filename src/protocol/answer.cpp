@@ -1,5 +1,6 @@
 #include <cstring>
 #include <iostream>
+#include <netinet/in.h>
 
 #include "internal/protocol/answer.hpp"
 #include "internal/protocol/class_type.hpp"
@@ -30,18 +31,25 @@ DNSAnswer DNSAnswer::deserialize(char *data, int &pos)
     // parse answer type and class
     RecordType recordType = DNSParser::parseRecordType(data, pos);
     ClassType classType = DNSParser::parseClassType(data, pos);
-    std::cout << "Answer Type: " << static_cast<uint16_t>(recordType) << std::endl;
-    std::cout << "Answer Class: " << static_cast<uint16_t>(classType) << std::endl;
+    std::cout << "[D] Answer Type: " << static_cast<uint16_t>(recordType) << std::endl;
+    std::cout << "[D] Answer Class: " << static_cast<uint16_t>(classType) << std::endl;
     // ttl
     uint32_t ttl_net;
     std::memcpy(&ttl_net, &data[pos], sizeof(uint32_t));
     uint32_t ttl = ntohl(ttl_net);
     pos += 4;
-    std::cout << "Answer TTL: " << ttl << std::endl;
+    std::cout << "[D] Answer TTL: " << ttl << std::endl;
     // rdata
-    uint8_t rdataLen = static_cast<uint8_t>(data[pos]);
-    std::string rdata(reinterpret_cast<char *>(&data[pos + 1]), rdataLen);
-    std::cout << "Answer RDATA: " << rdata << std::endl;
+    uint16_t rdataLenNet = (static_cast<uint16_t>(data[pos])) | static_cast<uint16_t>(data[pos + 1] << 8);
+    uint16_t rdataLen = ntohs(rdataLenNet);
+    std::cout << "[D] Answer RDATA Length: " << rdataLen << std::endl;
+    std::string rdata(reinterpret_cast<char *>(&data[pos + 2]), rdataLen);
+    std::cout << "[D] Answer RDATA: ";
+    for (unsigned char c : rdata)
+    {
+        printf("%02x:%d ", c, c);
+    }
+    std::cout << std::endl;
 
     DNSAnswer answer;
     answer.labels = labels;
@@ -88,6 +96,22 @@ std::vector<uint8_t> DNSAnswer::serialize() const
     buffer.push_back(reinterpret_cast<uint8_t *>(&rdataLenNet)[1]);
 
     buffer.insert(buffer.end(), this->rdata.begin(), this->rdata.end());
+
+    std::cout << "-------- Label Info --------" << std::endl;
+    for (const auto &label : this->labels)
+    {
+        std::cout << "Label: " << label << std::endl;
+    }
+    std::cout << "-------- Label Info --------" << std::endl;
+    std::cout << "[S] Answer Type: " << static_cast<uint16_t>(this->recordType) << std::endl;
+    std::cout << "[S] Answer Class: " << static_cast<uint16_t>(this->classType) << std::endl;
+    std::cout << "[S] Answer RDATA Size: " << rdataLen << std::endl;
+    std::cout << "[S] Answer RDATA: ";
+    for (unsigned char c : this->rdata)
+    {
+        printf("%02x:%d ", c, c);
+    }
+    std::cout << std::endl;
 
     return buffer;
 }

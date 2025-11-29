@@ -10,11 +10,9 @@
 
 #include "internal/commands/command_parser.hpp"
 #include "internal/protocol/answer.hpp"
-#include "internal/protocol/class_type.hpp"
 #include "internal/protocol/dns_server.hpp"
 #include "internal/protocol/header.hpp"
 #include "internal/protocol/question.hpp"
-#include "internal/protocol/record_type.hpp"
 
 DNSServer::DNSServer(int udpSocket) : udpSocket(udpSocket), clientAddrLen(sizeof(clientAddress))
 {
@@ -99,7 +97,8 @@ ProxyHost parseProxyHost(std::string &resolver)
 std::vector<uint8_t> buildQueryData(const DNSHeader &header, const DNSQuestion &question)
 {
     std::vector<uint8_t> data;
-    std::array<uint8_t, 12> headerData = header.serialize();
+    DNSHeader proxyHeader = DNSHeader::createProxyHeader();
+    std::array<uint8_t, 12> headerData = proxyHeader.serialize();
     data.insert(data.end(), headerData.begin(), headerData.end());
     std::vector<uint8_t> questionData = question.serialize();
     data.insert(data.end(), questionData.begin(), questionData.end());
@@ -112,10 +111,12 @@ std::optional<DNSAnswer> getProxyAnswer(const ProxyHost &host, const DNSHeader &
     int recvBufferSize = 512;
     char recvBuffer[recvBufferSize];
     // 2. 请求代理服务器
+    std::cout << "\nProxy Build Query Data ----\n";
     std::vector<uint8_t> queryData = buildQueryData(header, question);
     requestProxyData(host.ip.c_str(), host.port, reinterpret_cast<char *>(queryData.data()), queryData.size(),
                      recvBuffer, recvBufferSize);
     // 3. 解析请求数据
+    std::cout << "\nProxy Parse Response ----\n";
     int position = 12;
     DNSHeader proxyHeader = DNSHeader::deserialize(recvBuffer);
     DNSQuestion proxyQuestion = DNSQuestion::deserialize(recvBuffer, position);
@@ -140,12 +141,16 @@ void DNSServer::resolve(CommandInfo &commandInfo)
         perror("None receive data!");
         return;
     }
+    std::cout << "\n ======== Request Start ======== \n";
+    std::cout << "Received Data, Size: " << bytesRead << "\n";
 
     int position = 12;
 
+    std::cout << "\nParser Header -------- \n";
     // 1. 解析请求头
     DNSHeader header = DNSHeader::deserialize(buffer);
 
+    std::cout << "\nParser Question -------- \n";
     // 2. 检查请求头
     uint16_t questionCount = header.getQuestionCount();
 
@@ -157,10 +162,17 @@ void DNSServer::resolve(CommandInfo &commandInfo)
         questions.push_back(question);
     }
 
-    // 4. 检查当前服务器是否开启了代理功能
+    // 检查请求并使用不同的处理方式
     std::vector<DNSAnswer> answers;
-    if (!commandInfo.resolver.empty())
+
+    if (header.getOperationCode() != 0)
     {
+        header.setResponseCode(4);
+    }
+    // 检查当前服务器是否开启了代理功能
+    else if (!commandInfo.resolver.empty())
+    {
+        std::cout << "\nRequest Proxy Server -------- \n";
         ProxyHost host = parseProxyHost(commandInfo.resolver);
         for (const auto question : questions)
         {
@@ -174,6 +186,7 @@ void DNSServer::resolve(CommandInfo &commandInfo)
     // 如果没有开启代理功能，则每个请求都使用默认返回
     else
     {
+        std::cout << "\nUse Default Response -------- \n";
         for (const auto question : questions)
         {
             DNSAnswer defaultAnswer = DNSAnswer::createDefaultAnswer(question);
@@ -181,10 +194,12 @@ void DNSServer::resolve(CommandInfo &commandInfo)
         }
     }
 
+    std::cout << "\nSerialize Response Data -------- \n";
     // 5. 构造返回数据
     std::vector<uint8_t> responseData;
     // 头信息
     header.setQueryFlag(false);
+    header.setAnswerCount(answers.size());
     std::array<uint8_t, 12> headerData = header.serialize();
     responseData.insert(responseData.end(), headerData.begin(), headerData.end());
     // 问题信息
@@ -210,4 +225,5 @@ void DNSServer::resolve(CommandInfo &commandInfo)
     {
         perror("Failed to send response");
     }
+    std::cout << "\n ======== Request End  ======== \n";
 }

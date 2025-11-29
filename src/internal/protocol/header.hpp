@@ -22,6 +22,14 @@ class DNSHeader
     {
         this->qr = !isQuery;
     }
+    uint32_t getOperationCode()
+    {
+        return this->opcode;
+    }
+    void setResponseCode(uint32_t rcode)
+    {
+        this->rcode = rcode;
+    }
     uint16_t getQuestionCount()
     {
         return this->qdcount;
@@ -29,6 +37,10 @@ class DNSHeader
     uint16_t getAnswerCount()
     {
         return this->ancount;
+    }
+    void setAnswerCount(size_t size)
+    {
+        this->ancount = size;
     }
 
   private:
